@@ -1,0 +1,4 @@
+com\palak\smart_attendance\SmartAttendanceApplicationTests.class
+com\palak\smart_attendance\scheduler\AttendanceSchedulerTest.class
+com\palak\smart_attendance\service\AttendanceServiceTest.class
+com\palak\smart_attendance\service\SeleniumServiceTest.class

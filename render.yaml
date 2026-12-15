@@ -17,9 +17,15 @@ services:
         value: "true"
       - key: PORTAL_LOGIN_URL
         sync: false
+      - key: PORTAL_COMPANY_CODE
+        sync: false
       - key: PORTAL_USERNAME
         sync: false
       - key: PORTAL_PASSWORD
+        sync: false
+      - key: PORTAL_SHIFT_VALUE
+        sync: false
+      - key: PORTAL_SELECTOR_COMPANY_CODE
         sync: false
       - key: PORTAL_SELECTOR_USERNAME
         sync: false
@@ -28,6 +34,12 @@ services:
       - key: PORTAL_SELECTOR_LOGIN_BUTTON
         sync: false
       - key: PORTAL_SELECTOR_POST_LOGIN
+        sync: false
+      - key: PORTAL_SELECTOR_ATTENDANCE_MENU
+        sync: false
+      - key: PORTAL_SELECTOR_SHIFT_SELECT
+        sync: false
+      - key: PORTAL_SELECTOR_BREAK_TYPE
         sync: false
       - key: PORTAL_SELECTOR_CHECK_IN
         sync: false

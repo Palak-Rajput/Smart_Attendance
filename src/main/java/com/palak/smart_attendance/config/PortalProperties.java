@@ -11,10 +11,13 @@ public class PortalProperties {
     private boolean enabled = false;
     private boolean dryRun = false;
     private String loginUrl;
+    private String companyCode;
     private String username;
     private String password;
+    private String shiftValue;
     private int timeoutSeconds = 20;
     private int pageLoadTimeoutSeconds = 30;
+    private long postActionWaitMs = 4000;
     private boolean headless = true;
     private String chromeBinary;
     private String driverPath;
@@ -69,6 +72,14 @@ public class PortalProperties {
         this.loginUrl = loginUrl;
     }
 
+    public String getCompanyCode() {
+        return companyCode;
+    }
+
+    public void setCompanyCode(String companyCode) {
+        this.companyCode = companyCode;
+    }
+
     public String getUsername() {
         return username;
     }
@@ -85,6 +96,14 @@ public class PortalProperties {
         this.password = password;
     }
 
+    public String getShiftValue() {
+        return shiftValue;
+    }
+
+    public void setShiftValue(String shiftValue) {
+        this.shiftValue = shiftValue;
+    }
+
     public int getTimeoutSeconds() {
         return timeoutSeconds;
     }
@@ -99,6 +118,14 @@ public class PortalProperties {
 
     public void setPageLoadTimeoutSeconds(int pageLoadTimeoutSeconds) {
         this.pageLoadTimeoutSeconds = pageLoadTimeoutSeconds;
+    }
+
+    public long getPostActionWaitMs() {
+        return postActionWaitMs;
+    }
+
+    public void setPostActionWaitMs(long postActionWaitMs) {
+        this.postActionWaitMs = postActionWaitMs;
     }
 
     public boolean isHeadless() {
@@ -134,15 +161,28 @@ public class PortalProperties {
     }
 
     public static class Selectors {
+        private String companyCode;
         private String username;
         private String password;
         private String loginButton;
         private String postLoginIndicator;
+        private String attendanceMenuToggle;
+        private String shiftSelect;
+        private String breakTypeOption;
+        private String workLocationOption;
         private String checkInButton;
         private String checkOutButton;
         private String startBreakButton;
         private String endBreakButton;
         private String logoutButton;
+
+        public String getCompanyCode() {
+            return companyCode;
+        }
+
+        public void setCompanyCode(String companyCode) {
+            this.companyCode = companyCode;
+        }
 
         public String getUsername() {
             return username;
@@ -174,6 +214,38 @@ public class PortalProperties {
 
         public void setPostLoginIndicator(String postLoginIndicator) {
             this.postLoginIndicator = postLoginIndicator;
+        }
+
+        public String getAttendanceMenuToggle() {
+            return attendanceMenuToggle;
+        }
+
+        public void setAttendanceMenuToggle(String attendanceMenuToggle) {
+            this.attendanceMenuToggle = attendanceMenuToggle;
+        }
+
+        public String getShiftSelect() {
+            return shiftSelect;
+        }
+
+        public void setShiftSelect(String shiftSelect) {
+            this.shiftSelect = shiftSelect;
+        }
+
+        public String getBreakTypeOption() {
+            return breakTypeOption;
+        }
+
+        public void setBreakTypeOption(String breakTypeOption) {
+            this.breakTypeOption = breakTypeOption;
+        }
+
+        public String getWorkLocationOption() {
+            return workLocationOption;
+        }
+
+        public void setWorkLocationOption(String workLocationOption) {
+            this.workLocationOption = workLocationOption;
         }
 
         public String getCheckInButton() {

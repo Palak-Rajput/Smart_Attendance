@@ -22,9 +22,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Component
 public class AttendanceScheduler {
@@ -100,12 +102,12 @@ public class AttendanceScheduler {
                 .findByEmployeeIdAndAttendanceDate(schedule.getEmployeeId(), today)
                 .orElse(null);
 
-        Optional<PortalAction> dueAction = determineDueAction(schedule, todayAttendance, today, nowDateTime, now);
+        Optional<DueAction> dueAction = determineDue(schedule, todayAttendance, today, nowDateTime, now);
         if (dueAction.isEmpty()) {
             return;
         }
 
-        PortalAction action = dueAction.get();
+        PortalAction action = dueAction.get().action();
         String employeeId = schedule.getEmployeeId();
 
         if (automationLogRepository.existsByEmployeeIdAndAttendanceDateAndActionAndStatus(
@@ -128,10 +130,26 @@ public class AttendanceScheduler {
         }
 
         log.info("Triggering automated {} for employee {}", action, employeeId);
-        automationService.executeAndRecord(employeeId, action);
+        automationService.executeAndRecord(employeeId, action, dueAction.get().scheduledBreak());
+    }
+
+    public record DueAction(PortalAction action, AttendanceSchedule.ScheduledBreak scheduledBreak) {
+
+        static DueAction of(PortalAction action) {
+            return new DueAction(action, null);
+        }
     }
 
     public Optional<PortalAction> determineDueAction(
+            AttendanceSchedule schedule,
+            Attendance todayAttendance,
+            LocalDate today,
+            LocalDateTime nowDateTime,
+            LocalTime now) {
+        return determineDue(schedule, todayAttendance, today, nowDateTime, now).map(DueAction::action);
+    }
+
+    Optional<DueAction> determineDue(
             AttendanceSchedule schedule,
             Attendance todayAttendance,
             LocalDate today,
@@ -144,7 +162,7 @@ public class AttendanceScheduler {
 
         if (todayAttendance == null) {
             if (isWithinWindow(today, now, schedule.getCheckInTime(), catchUpWindowMinutes)) {
-                return Optional.of(PortalAction.CHECK_IN);
+                return Optional.of(DueAction.of(PortalAction.CHECK_IN));
             }
             return Optional.empty();
         }
@@ -153,34 +171,120 @@ public class AttendanceScheduler {
             return Optional.empty();
         }
 
+        List<AttendanceSchedule.ScheduledBreak> scheduledBreaks = resolveBreaks(schedule);
+
         BreakRecord activeBreak = todayAttendance.getBreaks().stream()
-                .filter(b -> b.getBreakEndTime() == null)
+                .filter(b -> b.getBreakEndTime() == null && b.getBreakStartTime() != null)
                 .findFirst()
                 .orElse(null);
 
         if (activeBreak != null) {
-            int breakMinutes = Math.max(1, schedule.getBreakDurationMinutes());
+            int breakMinutes = resolveBreakMinutes(
+                    scheduledBreaks, activeBreak.getBreakStartTime(), schedule);
             LocalDateTime expectedBreakEnd = activeBreak.getBreakStartTime().plusMinutes(breakMinutes);
             if (!nowDateTime.isBefore(expectedBreakEnd)) {
-                return Optional.of(PortalAction.END_BREAK);
+                return Optional.of(DueAction.of(PortalAction.END_BREAK));
             }
             return Optional.empty();
         }
 
-        if (schedule.getBreakDurationMinutes() > 0 && todayAttendance.getBreaks().isEmpty()) {
-            LocalTime breakStart = resolveBreakStartTime(schedule);
-            if (breakStart != null
-                    && breakStart.isBefore(schedule.getCheckOutTime())
-                    && isWithinWindow(today, now, breakStart, catchUpWindowMinutes)) {
-                return Optional.of(PortalAction.START_BREAK);
+        for (AttendanceSchedule.ScheduledBreak scheduledBreak : scheduledBreaks) {
+            LocalTime breakStart = scheduledBreak.getStartTime();
+            if (breakStart == null || !breakStart.isBefore(schedule.getCheckOutTime())) {
+                continue;
+            }
+            if (isBreakTaken(todayAttendance, scheduledBreak)) {
+                continue;
+            }
+            if (isWithinWindow(today, now, breakStart, catchUpWindowMinutes)) {
+                return Optional.of(new DueAction(PortalAction.START_BREAK, scheduledBreak));
             }
         }
 
         if (isWithinWindow(today, now, schedule.getCheckOutTime(), catchUpWindowMinutes)) {
-            return Optional.of(PortalAction.CHECK_OUT);
+            return Optional.of(DueAction.of(PortalAction.CHECK_OUT));
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * Returns the configured breaks (multiple or legacy single-break), sorted by start time.
+     */
+    public static List<AttendanceSchedule.ScheduledBreak> resolveBreaks(AttendanceSchedule schedule) {
+        List<AttendanceSchedule.ScheduledBreak> configured = schedule.getBreaks();
+        if (configured != null && !configured.isEmpty()) {
+            return configured.stream()
+                    .filter(b -> b != null && b.getStartTime() != null && b.getDurationMinutes() > 0)
+                    .sorted(Comparator.comparing(AttendanceSchedule.ScheduledBreak::getStartTime))
+                    .collect(Collectors.toList());
+        }
+
+        int duration = schedule.getBreakDurationMinutes();
+        if (duration <= 0) {
+            return List.of();
+        }
+        LocalTime start = schedule.getBreakStartTime();
+        if (start == null) {
+            start = resolveBreakStartTime(schedule);
+        }
+        if (start == null) {
+            return List.of();
+        }
+        return List.of(new AttendanceSchedule.ScheduledBreak(start, duration, null));
+    }
+
+    private int resolveBreakMinutes(
+            List<AttendanceSchedule.ScheduledBreak> scheduledBreaks,
+            LocalDateTime breakStart,
+            AttendanceSchedule schedule) {
+        AttendanceSchedule.ScheduledBreak matched = matchScheduledBreak(
+                scheduledBreaks, breakStart, catchUpWindowMinutes);
+        if (matched != null) {
+            return matched.getDurationMinutes();
+        }
+        if (!scheduledBreaks.isEmpty()) {
+            return scheduledBreaks.get(0).getDurationMinutes();
+        }
+        return Math.max(1, schedule.getBreakDurationMinutes());
+    }
+
+    private static AttendanceSchedule.ScheduledBreak matchScheduledBreak(
+            List<AttendanceSchedule.ScheduledBreak> scheduledBreaks,
+            LocalDateTime breakStart,
+            int windowMinutes) {
+        LocalTime startedAt = breakStart.toLocalTime();
+        AttendanceSchedule.ScheduledBreak latestBefore = null;
+        for (AttendanceSchedule.ScheduledBreak scheduledBreak : scheduledBreaks) {
+            LocalTime start = scheduledBreak.getStartTime();
+            if (start == null) {
+                continue;
+            }
+            LocalTime windowEnd = start.plusMinutes(Math.max(1, windowMinutes));
+            if (!startedAt.isBefore(start) && startedAt.isBefore(windowEnd)) {
+                return scheduledBreak;
+            }
+            if (!start.isAfter(startedAt)) {
+                latestBefore = scheduledBreak;
+            }
+        }
+        return latestBefore;
+    }
+
+    private boolean isBreakTaken(Attendance attendance, AttendanceSchedule.ScheduledBreak scheduledBreak) {
+        LocalTime start = scheduledBreak.getStartTime();
+        if (start == null) {
+            return true;
+        }
+        LocalTime windowEnd = start.plusMinutes(Math.max(1, catchUpWindowMinutes));
+        return attendance.getBreaks().stream()
+                .anyMatch(b -> {
+                    if (b.getBreakStartTime() == null) {
+                        return false;
+                    }
+                    LocalTime startedAt = b.getBreakStartTime().toLocalTime();
+                    return !startedAt.isBefore(start) && startedAt.isBefore(windowEnd);
+                });
     }
 
     public static LocalTime resolveBreakStartTime(AttendanceSchedule schedule) {

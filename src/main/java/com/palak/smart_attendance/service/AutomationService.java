@@ -1,6 +1,7 @@
 package com.palak.smart_attendance.service;
 
 import com.palak.smart_attendance.config.PortalProperties;
+import com.palak.smart_attendance.model.AttendanceSchedule;
 import com.palak.smart_attendance.model.AutomationLog;
 import com.palak.smart_attendance.model.AutomationStatus;
 import com.palak.smart_attendance.model.PortalAction;
@@ -39,6 +40,13 @@ public class AutomationService {
     }
 
     public AutomationLog executeAndRecord(String employeeId, PortalAction action) {
+        return executeAndRecord(employeeId, action, null);
+    }
+
+    public AutomationLog executeAndRecord(
+            String employeeId,
+            PortalAction action,
+            AttendanceSchedule.ScheduledBreak scheduledBreak) {
         long startNanos = System.nanoTime();
         LocalDate today = LocalDate.now(clock);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -51,7 +59,10 @@ public class AutomationService {
         try {
             String detail;
             if (portalProperties.isEnabled()) {
-                detail = seleniumService.executeAction(action);
+                String breakTypeSelector = scheduledBreak != null
+                        ? scheduledBreak.getBreakTypeSelector()
+                        : null;
+                detail = seleniumService.executeAction(action, breakTypeSelector);
             } else {
                 detail = "[DRY-RUN] Recorded local attendance without opening browser for " + action;
             }

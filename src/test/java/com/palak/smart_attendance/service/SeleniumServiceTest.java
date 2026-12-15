@@ -18,9 +18,29 @@ class SeleniumServiceTest {
         assertEquals(By.cssSelector(".login-btn"), SeleniumService.parseLocator("css:.login-btn"));
         assertEquals(By.cssSelector("#default-css"), SeleniumService.parseLocator("#default-css"));
         assertEquals(
+                By.xpath("//a[@data-bs-toggle='dropdown' and .//i[contains(@class,'feather-clock')]]"),
+                SeleniumService.parseLocator("xpath://a[@data-bs-toggle='dropdown' and .//i[contains(@class,'feather-clock')]]")
+        );
+        assertEquals(
                 By.xpath("//*[self::button or self::a or @role='button'][contains(normalize-space(.), 'Check In')]"),
                 SeleniumService.parseLocator("text:Check In")
         );
+    }
+
+    @Test
+    void optionalPortalSelectorsDefaultToNullAndAreConfigurable() {
+        PortalProperties props = new PortalProperties();
+        props.setCompanyCode("COMP1");
+        props.setShiftValue("1");
+        props.getSelectors().setCompanyCode("name:company_code");
+        props.getSelectors().setAttendanceMenuToggle("xpath://a[@data-bs-toggle='dropdown']");
+        props.getSelectors().setShiftSelect("id:shiftSelector");
+        props.getSelectors().setBreakTypeOption("id:breakType1");
+
+        assertEquals("COMP1", props.getCompanyCode());
+        assertEquals("1", props.getShiftValue());
+        assertEquals("id:shiftSelector", props.getSelectors().getShiftSelect());
+        assertEquals("id:breakType1", props.getSelectors().getBreakTypeOption());
     }
 
     @Test

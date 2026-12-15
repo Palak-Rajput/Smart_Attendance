@@ -7,6 +7,8 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import org.springframework.context.annotation.Configuration;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 @Configuration
 public class SeleniumConfig {
@@ -32,6 +34,11 @@ public class SeleniumConfig {
                 "--window-size=1920,1080",
                 "--remote-allow-origins=*"
         );
+
+        // Auto-grant geolocation (portals commonly require it for check-in/break)
+        Map<String, Object> prefs = new HashMap<>();
+        prefs.put("profile.default_content_setting_values.geolocation", 1);
+        options.setExperimentalOption("prefs", prefs);
 
         String chromeBinary = portalProperties.getChromeBinary();
         if (chromeBinary != null && !chromeBinary.isBlank()) {

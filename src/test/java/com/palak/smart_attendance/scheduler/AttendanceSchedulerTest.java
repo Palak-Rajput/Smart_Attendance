@@ -137,6 +137,70 @@ class AttendanceSchedulerTest {
     }
 
     @Test
+    void determineDueActionSupportsLunchAndTeaBreaks() {
+        AttendanceSchedule twoBreaks = new AttendanceSchedule();
+        twoBreaks.setEmployeeId("EMP-1");
+        twoBreaks.setWorkingDays(List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"));
+        twoBreaks.setCheckInTime(LocalTime.of(10, 0));
+        twoBreaks.setCheckOutTime(LocalTime.of(19, 0));
+        twoBreaks.setBreaks(List.of(
+                new AttendanceSchedule.ScheduledBreak(
+                        LocalTime.of(13, 0), 30, "css:input[name=\"breakType\"][value=\"1\"]"),
+                new AttendanceSchedule.ScheduledBreak(
+                        LocalTime.of(16, 0), 15, "css:input[name=\"breakType\"][value=\"2\"]")));
+        twoBreaks.setEnabled(true);
+
+        LocalDate today = LocalDate.of(2026, 12, 15);
+        Attendance attendance = new Attendance();
+        attendance.setEmployeeId("EMP-1");
+        attendance.setAttendanceDate(today);
+        attendance.setCheckInTime(today.atTime(10, 0));
+
+        // 13:01 -> START_BREAK for lunch with its break-type selector
+        AttendanceScheduler.DueAction lunchDue = scheduler
+                .determineDue(twoBreaks, attendance, today, today.atTime(13, 1), LocalTime.of(13, 1))
+                .orElseThrow();
+        assertEquals(PortalAction.START_BREAK, lunchDue.action());
+        assertEquals("css:input[name=\"breakType\"][value=\"1\"]",
+                lunchDue.scheduledBreak().getBreakTypeSelector());
+
+        // Lunch taken (13:01-13:31), at 16:01 -> START_BREAK for tea
+        BreakRecord lunch = new BreakRecord();
+        lunch.setBreakStartTime(today.atTime(13, 1));
+        lunch.setBreakEndTime(today.atTime(13, 31));
+        attendance.getBreaks().add(lunch);
+
+        AttendanceScheduler.DueAction teaDue = scheduler
+                .determineDue(twoBreaks, attendance, today, today.atTime(16, 1), LocalTime.of(16, 1))
+                .orElseThrow();
+        assertEquals(PortalAction.START_BREAK, teaDue.action());
+        assertEquals("css:input[name=\"breakType\"][value=\"2\"]",
+                teaDue.scheduledBreak().getBreakTypeSelector());
+
+        // Tea in progress (16:01 + 15 min), at 16:10 -> nothing due
+        BreakRecord tea = new BreakRecord();
+        tea.setBreakStartTime(today.atTime(16, 1));
+        attendance.getBreaks().add(tea);
+        assertEquals(
+                Optional.empty(),
+                scheduler.determineDueAction(twoBreaks, attendance, today, today.atTime(16, 10), LocalTime.of(16, 10))
+        );
+
+        // At 16:17 -> END_BREAK
+        assertEquals(
+                Optional.of(PortalAction.END_BREAK),
+                scheduler.determineDueAction(twoBreaks, attendance, today, today.atTime(16, 17), LocalTime.of(16, 17))
+        );
+
+        // Tea ended, at 19:01 -> CHECK_OUT
+        tea.setBreakEndTime(today.atTime(16, 17));
+        assertEquals(
+                Optional.of(PortalAction.CHECK_OUT),
+                scheduler.determineDueAction(twoBreaks, attendance, today, today.atTime(19, 1), LocalTime.of(19, 1))
+        );
+    }
+
+    @Test
     void processScheduleTriggersCheckInOnceAndRespectsMaxRetries() {
         LocalDate today = LocalDate.of(2026, 12, 14);
         LocalDateTime nowDt = today.atTime(9, 2);
@@ -148,12 +212,12 @@ class AttendanceSchedulerTest {
                 "EMP-1", today, PortalAction.CHECK_IN, AutomationStatus.FAILED)).thenReturn(0L);
 
         scheduler.processSchedule(schedule, today, DayOfWeek.MONDAY, nowDt, LocalTime.of(9, 2));
-        verify(automationService).executeAndRecord("EMP-1", PortalAction.CHECK_IN);
+        verify(automationService).executeAndRecord("EMP-1", PortalAction.CHECK_IN, null);
 
         // When max retries already reached, do not invoke again
         when(automationLogRepository.countByEmployeeIdAndAttendanceDateAndActionAndStatus(
                 "EMP-1", today, PortalAction.CHECK_IN, AutomationStatus.FAILED)).thenReturn(3L);
         scheduler.processSchedule(schedule, today, DayOfWeek.MONDAY, nowDt, LocalTime.of(9, 3));
-        verify(automationService, times(1)).executeAndRecord("EMP-1", PortalAction.CHECK_IN);
+        verify(automationService, times(1)).executeAndRecord("EMP-1", PortalAction.CHECK_IN, null);
     }
 }

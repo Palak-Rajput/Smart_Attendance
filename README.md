@@ -33,10 +33,13 @@ Set these environment variables in your cloud host (or in `.env` for local Docke
    - `PORTAL_SELECTOR_PASSWORD` (e.g. `id:password`)
    - `PORTAL_SELECTOR_LOGIN_BUTTON` (e.g. `css:button[type='submit']`)
    - `PORTAL_SELECTOR_POST_LOGIN` (optional element visible only after login)
-   - `PORTAL_SELECTOR_CHECK_IN` (e.g. `text:Check In` or `id:checkInBtn`)
+   - `PORTAL_SELECTOR_CHECK_IN` (e.g. `text:Check In` or `id:checkInButton`)
    - `PORTAL_SELECTOR_START_BREAK` (e.g. `text:Start Break`)
    - `PORTAL_SELECTOR_END_BREAK` (e.g. `text:End Break`)
    - `PORTAL_SELECTOR_CHECK_OUT` (e.g. `text:Check Out`)
+   - `PORTAL_SELECTOR_WORK_LOCATION` (optional radio to select before check-in, e.g. `css:input[name="WorkLocation"][value="Remote"]`)
+   - `PORTAL_SELECTOR_SHIFT_SELECT` + `PORTAL_SHIFT_VALUE` (optional shift `<select>` and its value, required by some portals before check-in)
+   - `PORTAL_SELECTOR_BREAK_TYPE` (optional default break-type radio for Start Break)
 
 Selector prefixes supported: `id:`, `name:`, `xpath:`, `css:`, `text:` (plain values default to CSS selector).
 
@@ -83,12 +86,16 @@ Once deployed at `https://<your-cloud-url>`:
        "employeeId": "EMP001",
        "workingDays": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
        "checkInTime": "09:30:00",
-       "breakStartTime": "13:30:00",
-       "breakDurationMinutes": 45,
        "checkOutTime": "18:30:00",
+       "breaks": [
+         {"startTime": "13:00:00", "durationMinutes": 45},
+         {"startTime": "16:00:00", "durationMinutes": 15, "breakTypeSelector": "css:input[name=\"breakType\"][value=\"2\"]"}
+       ],
        "enabled": true
      }'
    ```
+   - Each entry in `breaks` is an optional scheduled break (multiple breaks supported, e.g. lunch + tea). `breakTypeSelector` picks the portal's break-type option for that break; omit it to use `PORTAL_SELECTOR_BREAK_TYPE`.
+   - The legacy single-break fields `breakStartTime` + `breakDurationMinutes` still work when `breaks` is empty.
    - Update an existing schedule anytime with `PUT /api/schedule/{employeeId}`.
 3. Test one manual action and inspect logs:
    ```bash

@@ -48,6 +48,7 @@ public class AttendanceScheduleService {
         schedule.setCheckOutTime(updated.getCheckOutTime());
         schedule.setBreakStartTime(updated.getBreakStartTime());
         schedule.setBreakDurationMinutes(updated.getBreakDurationMinutes());
+        schedule.setBreaks(updated.getBreaks());
         schedule.setEnabled(updated.isEnabled());
 
         return attendanceScheduleRepository.save(schedule);

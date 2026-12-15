@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: smart-attendance
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: PORTAL_ENABLED
+        value: "true"
+      - key: PORTAL_HEADLESS
+        value: "true"
+      - key: PORTAL_LOGIN_URL
+        sync: false
+      - key: PORTAL_USERNAME
+        sync: false
+      - key: PORTAL_PASSWORD
+        sync: false
+      - key: PORTAL_SELECTOR_USERNAME
+        sync: false
+      - key: PORTAL_SELECTOR_PASSWORD
+        sync: false
+      - key: PORTAL_SELECTOR_LOGIN_BUTTON
+        sync: false
+      - key: PORTAL_SELECTOR_POST_LOGIN
+        sync: false
+      - key: PORTAL_SELECTOR_CHECK_IN
+        sync: false
+      - key: PORTAL_SELECTOR_START_BREAK
+        sync: false
+      - key: PORTAL_SELECTOR_END_BREAK
+        sync: false
+      - key: PORTAL_SELECTOR_CHECK_OUT
+        sync: false
+      - key: PORTAL_SELECTOR_LOGOUT
+        sync: false

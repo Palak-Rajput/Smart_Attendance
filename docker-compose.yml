@@ -1,0 +1,21 @@
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  smart-attendance:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    ports:
+      - "${PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/smart_attendance}
+
+volumes:
+  mongo_data:
